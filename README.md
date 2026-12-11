@@ -1,200 +1,517 @@
-# EventSphere — Event Ticket Booking System
+<div align="center">
 
-EventSphere is a full-stack Event Ticket Booking Platform built for the **Incubyte Software Craftsperson Assessment**. It provides a clean, responsive React + TypeScript frontend backed by a FastAPI + SQLAlchemy 2.x + PostgreSQL API with JWT authentication, role-based access control, atomic ticket booking with row-level locking (`SELECT ... FOR UPDATE`), and comprehensive automated tests.
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:090979,50:0057B8,100:00D4FF&height=230&section=header&text=EventSphere&fontSize=65&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Discover.%20Book.%20Experience.&descSize=20&descAlignY=58" width="100%" />
 
----
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=19&duration=3000&pause=900&color=00D4FF&center=true&vCenter=true&width=750&lines=Next-Generation+Event+Ticketing+Platform;Built+with+FastAPI+%2B+React+%2B+PostgreSQL;Atomic+Bookings+%7C+Secure+Authentication;Designed+for+Reliability+Under+Concurrency" alt="Typing SVG" />
 
-## Problem Statement & Objectives
+<br/>
 
-Live event ticketing systems must guarantee inventory integrity under concurrent demand while delivering a fast, intuitive discovery and booking experience. EventSphere solves this by:
+**A Full-Stack Event Ticket Booking Platform**
 
-- Providing **Customers** with upcoming event discovery, multi-criteria search/filtering, real-time seat availability, atomic multi-ticket booking, booking history, and self-service cancellation.
-- Providing **Administrators** with full event lifecycle management (create, update, safe delete, and seat capacity expansion) behind strict role-based authorization.
-- Enforcing **PostgreSQL ACID transactions and pessimistic row-level locks** (`SELECT FOR UPDATE`) so concurrent booking or cancellation requests can never overbook or double-restore seats.
+Built for the Incubyte Software Craftsperson Assessment.
 
----
+<br/>
 
-## Features
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 
-### Customer Features
-- **Account Registration & Login**: Secure registration (always creates a standard customer account) and JWT-authenticated login.
-- **Event Discovery & Search**: Browse upcoming events (past events excluded) and filter by event name, venue, category, date range, and price range, with client-side sorting.
-- **Ticket Booking**: Quantity selector with live total price preview, disabled states for unauthenticated users, sold-out events, or started events.
-- **My Bookings & Cancellation**: View booking history with price snapshots at booking time, and cancel confirmed upcoming bookings with confirmation dialogs and automatic seat restoration.
+<br/>
 
-### Administrator Features
-- **Admin Dashboard**: Overview metrics (total events, upcoming events, total seat capacity, available seats) and searchable/filterable event table.
-- **Event Management**: Create events with unique event codes, edit event details (preserving committed seat invariants), add seats to existing events, and safely delete events (blocked with `409 Conflict` if booking history exists).
-- **Secure Admin Bootstrap**: Explicit CLI command (`python -m app.cli create-admin`) with no hardcoded production credentials.
+[Features](#-key-features) • [Architecture](#-system-architecture) • [Tech Stack](#-technology-stack) • [API](#-api-reference) • [Setup](#-installation--setup) • [Testing](#-testing) • [AI Usage](#-ai-usage)
+
+</div>
 
 ---
 
-## Technology Stack
+## ✨ About EventSphere
 
-### Backend
-- **Python 3.12** / **FastAPI** / **Uvicorn**
-- **PostgreSQL 16** / **SQLAlchemy 2.0** / **Alembic** / **psycopg 3**
-- **Pydantic v2** / **pydantic-settings**
-- **PyJWT** / **bcrypt**
-- **Pytest** / **HTTPX**
+EventSphere is a full-stack event ticket booking platform designed to deliver a seamless event discovery and ticket purchasing experience while maintaining strict inventory integrity.
 
-### Frontend
-- **React 18** / **TypeScript** / **Vite**
-- **Tailwind CSS** / **Framer Motion** / **Lucide React**
-- **React Router v7** / **Axios**
-- **Vitest** / **React Testing Library**
+The platform combines a responsive **React + TypeScript frontend** with a **FastAPI + SQLAlchemy + PostgreSQL backend**.
+
+Its core engineering focus is reliable transactional booking under concurrent demand.
+
+### 🎯 Core Engineering Goals
+
+- Secure authentication with JWT and role-based authorization.
+- Fast event discovery with multi-criteria filtering.
+- Atomic multi-ticket booking.
+- Prevention of overbooking through PostgreSQL row-level locking.
+- Reliable booking cancellation and seat restoration.
+- Clean, modular, maintainable architecture.
+- Automated backend and frontend testing.
 
 ---
 
-## Architecture Overview
+## 🚀 Key Features
 
+<table>
+<tr>
+<td width="50%">
+
+### 👤 Customer Experience
+
+- Secure registration and login.
+- Browse upcoming events.
+- Search by event name and venue.
+- Filter by category and date.
+- Filter by ticket price.
+- View event details and availability.
+- Select multiple tickets.
+- Preview total booking price.
+- View personal booking history.
+- Cancel eligible bookings.
+- Automatic seat restoration.
+
+</td>
+<td width="50%">
+
+### 🛡️ Administrator Experience
+
+- Protected admin dashboard.
+- Event management overview.
+- Create new events.
+- Update existing events.
+- Delete events safely.
+- Expand ticket capacity.
+- Search and filter events.
+- Manage event availability.
+- Protected administrator operations.
+- Secure admin bootstrap CLI.
+
+</td>
+</tr>
+</table>
+
+---
+
+## ⚡ Engineering Highlights
+
+### 1. Atomic Ticket Booking
+
+EventSphere uses PostgreSQL transactions and pessimistic row-level locking.
+
+```sql
+SELECT *
+FROM events
+WHERE id = :event_id
+FOR UPDATE;
 ```
+
+The booking workflow:
+
+1. Lock the requested event row.
+2. Verify that the event has not started.
+3. Check available ticket inventory.
+4. Validate the requested quantity.
+5. Decrement available seats.
+6. Create a booking with a price snapshot.
+7. Commit the transaction.
+
+If any operation fails, the transaction rolls back.
+
+### 2. Safe Booking Cancellation
+
+Cancellation also uses transactional locking.
+
+- Only the booking owner can cancel.
+- Only confirmed bookings can be cancelled.
+- Started events cannot be cancelled.
+- Duplicate cancellations are rejected.
+- Seats are restored transactionally.
+
+### 3. Database Integrity
+
+PostgreSQL constraints enforce important business rules:
+
+- Unique user email addresses.
+- Unique event codes.
+- Non-negative ticket prices.
+- Non-negative available seats.
+- Available seats cannot exceed total seats.
+- Booking quantity must be greater than zero.
+
+---
+
+## 🏗️ System Architecture
+
+<div align="center">
+
+```mermaid
+flowchart TB
+    U["👤 Customer / Admin"]
+    FE["⚛️ React + TypeScript Frontend"]
+    API["⚡ FastAPI REST API"]
+    AUTH["🔐 JWT Authentication"]
+    ROUTER["📡 API Routers"]
+    SERVICE["⚙️ Business Services"]
+    DB["🐘 PostgreSQL Database"]
+    LOCK["🔒 Transactional Row Locking"]
+
+    U --> FE
+    FE --> API
+    API --> AUTH
+    AUTH --> ROUTER
+    ROUTER --> SERVICE
+    SERVICE --> LOCK
+    LOCK --> DB
+```
+
+</div>
+
+### 📁 Project Structure
+
+```text
 EventSphere/
+│
 ├── backend/
 │   ├── app/
-│   │   ├── main.py              # FastAPI app, CORS, exception handlers, routers
-│   │   ├── cli.py               # Admin bootstrap CLI
-│   │   ├── core/                # Settings, bcrypt/JWT security, auth dependencies
-│   │   ├── database/            # SQLAlchemy DeclarativeBase & PostgreSQL session
-│   │   ├── models/              # User, Event, Booking ORM models + DB constraints
-│   │   ├── schemas/             # Pydantic v2 request/response DTOs
-│   │   ├── routers/             # Thin HTTP route handlers (auth, events, bookings)
-│   │   ├── services/            # Business logic & transactional locking
-│   │   └── utils/               # Domain exceptions & FastAPI error handlers
-│   ├── alembic/                 # Database migrations (0001_initial_schema)
-│   └── tests/                   # unit/, integration/, concurrency/
+│   │   ├── core/
+│   │   ├── database/
+│   │   ├── models/
+│   │   ├── routers/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   ├── utils/
+│   │   ├── cli.py
+│   │   └── main.py
+│   │
+│   ├── alembic/
+│   ├── tests/
+│   │   ├── unit/
+│   │   ├── integration/
+│   │   └── concurrency/
+│   │
+│   └── requirements.txt
+│
 ├── frontend/
 │   ├── src/
-│   │   ├── components/          # Navbar, Footer, EventCard, ConfirmDialog, ProtectedRoute
-│   │   ├── context/             # AuthContext, ToastContext
-│   │   ├── pages/               # Home, Login, Register, Events, EventDetails, MyBookings, Admin
-│   │   ├── services/            # Centralized Axios client & API modules
-│   │   ├── types/               # TypeScript interfaces
-│   │   └── utils/               # Currency, date, and category helpers
-│   └── tests/                   # Vitest + React Testing Library suites
-├── docker-compose.yml           # PostgreSQL 16 service
-├── prompts/                     # AI conversation history
-├── reports/                     # Test report
-└── screenshots/                 # Application screenshots
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   ├── types/
+│   │   └── utils/
+│   │
+│   └── tests/
+│
+├── prompts/
+├── reports/
+├── screenshots/
+│
+├── docker-compose.yml
+└── README.md
 ```
 
 ---
 
-## Database Design
+## 🧰 Technology Stack
 
-Three PostgreSQL tables managed via Alembic (`backend/alembic/versions/0001_initial_schema.py`):
-
-1. **`users`**: `id` (PK), `name`, `email` (unique, indexed), `hashed_password`, `is_admin` (boolean, default `false`), `created_at` (UTC).
-2. **`events`**: `id` (PK), `event_code` (unique, indexed), `name`, `venue`, `category`, `event_datetime` (timezone-aware UTC), `ticket_price` (`Numeric(10,2) >= 0`), `total_seats` (`>= 0`), `available_seats` (`>= 0` and `<= total_seats`), `created_at`, `updated_at`.
-3. **`bookings`**: `id` (PK), `user_id` (FK -> `users.id`), `event_id` (FK -> `events.id`), `tickets` (`> 0`), `total_price` (`Numeric(10,2)` snapshot at booking time), `booked_at` (UTC), `status` (`'confirmed'` or `'cancelled'`).
-
----
-
-## API Documentation
-
-Interactive OpenAPI/Swagger documentation is available at `http://localhost:8000/docs` when the backend is running.
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Public | Register a new customer (`is_admin` always `false`) |
-| `POST` | `/api/auth/login` | Public | Authenticate and receive JWT access token |
-| `GET` | `/api/auth/me` | Authenticated | Return current user profile |
-| `GET` | `/api/events` | Public | List upcoming events (`event_datetime > now`) |
-| `GET` | `/api/events/search` | Public | Filter by name, venue, category, date range, price range |
-| `GET` | `/api/events/{id}` | Public | Get event details |
-| `GET` | `/api/events/admin/all` | Admin | List all events including past events |
-| `POST` | `/api/events` | Admin | Create a new event |
-| `PUT` | `/api/events/{id}` | Admin | Update event while preserving committed seats |
-| `DELETE` | `/api/events/{id}` | Admin | Safely delete event (409 if bookings exist) |
-| `POST` | `/api/events/{id}/add-seats` | Admin | Increase `total_seats` and `available_seats` |
-| `POST` | `/api/events/{id}/book` | Authenticated | Atomically book `{"tickets": N}` |
-| `GET` | `/api/bookings/me` | Authenticated | List current user's bookings |
-| `POST` | `/api/bookings/{id}/cancel` | Owner | Atomically cancel confirmed upcoming booking |
+| Layer | Technologies |
+|---|---|
+| Frontend | React 18, TypeScript, Vite |
+| Styling | Tailwind CSS, Framer Motion |
+| UI Icons | Lucide React |
+| Routing | React Router |
+| API Client | Axios |
+| Backend | Python 3.12, FastAPI, Uvicorn |
+| Database | PostgreSQL 16 |
+| ORM | SQLAlchemy 2.x |
+| Migrations | Alembic |
+| Validation | Pydantic v2 |
+| Authentication | JWT, bcrypt |
+| Backend Testing | Pytest, HTTPX |
+| Frontend Testing | Vitest, React Testing Library |
+| Infrastructure | Docker Compose |
 
 ---
 
-## Concurrency & Transaction Handling
+## 🔌 API Reference
 
-- **Booking (`POST /api/events/{id}/book`)**: Locks the target `events` row with `SELECT ... FOR UPDATE`, verifies `event_datetime > now(UTC)` and `available_seats >= tickets`, decrements `available_seats`, inserts `Booking` with a price snapshot, and commits in a single transaction (rolling back on any failure).
-- **Cancellation (`POST /api/bookings/{id}/cancel`)**: Locks the `bookings` row first (`FOR UPDATE`), verifies ownership (`booking.user_id == current_user.id`) and `status == 'confirmed'`, locks the `events` row (`FOR UPDATE`), verifies the event has not started, marks the booking `'cancelled'`, and restores `available_seats`.
+Base URL:
+
+```text
+http://localhost:8000
+```
+
+Interactive API documentation:
+
+```text
+http://localhost:8000/docs
+```
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| GET | `/api/auth/me` | Authenticated |
+| GET | `/api/events` | Public |
+| GET | `/api/events/search` | Public |
+| GET | `/api/events/{id}` | Public |
+| GET | `/api/events/admin/all` | Admin |
+| POST | `/api/events` | Admin |
+| PUT | `/api/events/{id}` | Admin |
+| DELETE | `/api/events/{id}` | Admin |
+| POST | `/api/events/{id}/add-seats` | Admin |
+| POST | `/api/events/{id}/book` | Authenticated |
+| GET | `/api/bookings/me` | Authenticated |
+| POST | `/api/bookings/{id}/cancel` | Booking Owner |
 
 ---
 
-## Installation & Setup
+## 🗄️ Database Design
 
-### 1. Start PostgreSQL
+EventSphere uses three primary relational tables.
+
+**Users**
+- User identity and profile information.
+- Unique email address.
+- Securely hashed password.
+- Administrator role.
+
+**Events**
+- Unique event code.
+- Event name, venue and category.
+- Event date and time.
+- Ticket price.
+- Total and available seats.
+
+**Bookings**
+- User and event relationships.
+- Ticket quantity.
+- Booking-time price snapshot.
+- Booking timestamp.
+- Confirmation and cancellation status.
+
+Database migrations are managed using Alembic.
+
+---
+
+## 💻 Installation & Setup
+
+### Prerequisites
+
+- Python 3.12+
+- Node.js and npm
+- Docker Desktop
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/chandramouli9392/EventSphere-Incubyte.git
+
+cd EventSphere-Incubyte
+```
+
+### 2. Start PostgreSQL
+
 ```bash
 docker compose up -d
 ```
-Ensure both `eventsphere` and `eventsphere_test` databases exist (create `eventsphere_test` if running tests):
+
+Ensure the application and test databases exist. If necessary, create the test database:
+
 ```bash
 docker exec -it eventsphere-postgres psql -U eventsphere -d eventsphere -c "CREATE DATABASE eventsphere_test;"
 ```
 
-### 2. Configure Backend Environment
+### 3. Configure Backend
+
 ```bash
 cd backend
-cp .env.example .env
-# Edit backend/.env and set a strong JWT_SECRET_KEY (at least 16 chars, non-placeholder)
 ```
 
-### 3. Install Backend Dependencies & Run Migrations
+Create a virtual environment:
+
 ```bash
-cd backend
 python -m venv venv
-# Windows: venv\Scripts\activate
-# macOS/Linux: source venv/bin/activate
+```
+
+Activate it on Windows:
+
+```powershell
+venv\Scripts\activate
+```
+
+Install dependencies:
+
+```bash
 pip install -r requirements.txt
+```
+
+Create your environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure a strong, unique `JWT_SECRET_KEY` in `backend/.env`.
+
+### 4. Run Database Migrations
+
+```bash
 alembic upgrade head
 ```
 
-### 4. Bootstrap an Administrator
+### 5. Create an Administrator
+
 ```bash
-cd backend
-python -m app.cli create-admin --name "Admin User" --email "admin@eventsphere.local" --password "StrongAdminPassword123!"
+python -m app.cli create-admin
 ```
 
-### 5. Start Backend & Frontend
-```bash
-# Terminal 1 (Backend)
-cd backend
-uvicorn app.main:app --reload --port 8000
+Follow the CLI instructions to provide administrator details securely.
 
-# Terminal 2 (Frontend)
+### 6. Start the Backend
+
+```bash
+uvicorn app.main:app --reload --port 8000
+```
+
+### 7. Start the Frontend
+
+Open another terminal:
+
+```bash
 cd frontend
+```
+
+Install dependencies:
+
+```bash
 npm install
+```
+
+Start development server:
+
+```bash
 npm run dev
 ```
-Open `http://localhost:5173`.
+
+Open:
+
+```text
+http://localhost:5173
+```
 
 ---
 
-## Running Tests
+## 🧪 Testing
 
-### Backend (Pytest + HTTPX + PostgreSQL)
+### Backend Tests
+
 ```bash
 cd backend
-pytest
+pytest -v
 ```
 
-### Frontend (Vitest + React Testing Library + Production Build)
+Backend test coverage includes:
+
+- Authentication and authorization.
+- Password hashing and JWT validation.
+- Event creation and management.
+- Booking business rules.
+- Cancellation and inventory restoration.
+- Concurrent booking and cancellation.
+- Configuration and security validation.
+
+**Latest recorded backend result:** 37 tests passed.
+
+### Frontend Tests
+
 ```bash
 cd frontend
 npm test
+```
+
+### Production Build
+
+```bash
 npm run build
 ```
 
+Frontend automated tests and production build should be independently verified before treating the final submission as complete.
+
 ---
 
-## My AI Usage
+## 📸 Application Screenshots
 
-- **AI Tool Used**: Google Antigravity AI Agent.
-- **How AI Was Used**:
-  - **Planning & Architecture**: Structured the modular FastAPI service/router/schema/model separation, PostgreSQL check constraints, and React component hierarchy against the Incubyte TDD Kata specification.
-  - **Code Generation**: Assisted in scaffolding SQLAlchemy 2.x models, Alembic migrations, Pydantic v2 validation schemas, transactional `SELECT FOR UPDATE` booking/cancellation services, and the Tailwind CSS + Framer Motion frontend.
-  - **Test Generation**: Assisted in authoring Pytest unit/integration/concurrency tests and Vitest + React Testing Library component/interaction tests.
-  - **Documentation**: Assisted in structuring this `README.md` and `reports/test-report.md`.
-- **Human Review & Verification**:
-  - All generated business rules (ownership enforcement on cancellation, committed-seat protection on event update, safe event deletion conflict handling, non-admin public registration enforcement, and secret startup validation) are designed for direct verification against PostgreSQL and Vitest.
-- **Reflection**:
-  - Using an AI coding agent accelerated boilerplate and multi-layer wiring while keeping focus on transactional invariants, clean separation of concerns, and testability.
+Screenshots will be added here as the final application captures become available.
+
+| Application Area | Screenshot |
+|---|---|
+| Home / Event Discovery | To be added |
+| Registration / Login | To be added |
+| Event Details / Booking | To be added |
+| My Bookings | To be added |
+| Admin Dashboard | To be added |
+
+---
+
+## 🤖 AI Usage
+
+**AI Tool:** Google Antigravity AI Agent
+
+AI assistance was used during the development process for:
+
+**Architecture & Planning**
+- Modular backend architecture.
+- Database model and relationship planning.
+- Frontend component organization.
+- API structure and business-rule implementation.
+
+**Development Assistance**
+- FastAPI routes and service-layer scaffolding.
+- SQLAlchemy models and Alembic migrations.
+- JWT authentication and authorization.
+- Transactional booking and cancellation logic.
+- React and TypeScript component development.
+
+**Testing Assistance**
+- Pytest unit and integration test development.
+- Concurrency test development.
+- Vitest and React Testing Library test development.
+
+**Documentation**
+- README organization.
+- Technical documentation.
+- Setup and testing instructions.
+
+### Human Review
+
+The implementation and business rules require direct validation through application execution and automated testing. AI-generated code was used as development assistance, not as a substitute for verification.
+
+---
+
+## 🎯 Assessment Focus
+
+| Requirement | Implementation |
+|---|---|
+| Secure Authentication | JWT + bcrypt |
+| Role-Based Access | Customer / Admin |
+| Persistent Storage | PostgreSQL |
+| Event Management | CRUD operations |
+| Ticket Quantity Booking | Implemented |
+| Inventory Integrity | Transactional locking |
+| Cancellation | Owner validation |
+| Seat Restoration | Transactional update |
+| Backend Tests | Pytest |
+| Frontend Tests | Vitest + RTL |
+| Database Migrations | Alembic |
+
+---
+
+<div align="center">
+
+### 🌌 Built for Reliable Event Experiences
+
+**EventSphere — Discover. Book. Experience.**
+
+<br/>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:00D4FF,50:0057B8,100:090979&height=120&section=footer" width="100%" />
+
+</div>
